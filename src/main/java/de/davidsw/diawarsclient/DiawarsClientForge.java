@@ -100,6 +100,13 @@ public final class DiawarsClientForge {
                     }
             )
             .add(
+                    PlaytimeRequestPayload.TYPE,
+                    PlaytimeRequestPayload.CODEC,
+                    (payload, context) -> {
+                        // Client never receives playtime requests; only sends them.
+                    }
+            )
+            .add(
                     HandshakePayload.TYPE,
                     HandshakePayload.CODEC,
                     (payload, context) -> {
@@ -416,6 +423,7 @@ public final class DiawarsClientForge {
      * parsed and opened on the next client tick, see {@link PlaytimeScreen}.
      */
     public static volatile String pendingPlaytimeDialogJson;
+    private static int playtimeRefreshIn;
 
     /** Sends one prepared {@code diawars:image} chunk over the current connection. */
     public static void sendImage(String json) {
@@ -606,10 +614,30 @@ public final class DiawarsClientForge {
             String pendingPlaytimeDialog = pendingPlaytimeDialogJson;
             if (pendingPlaytimeDialog != null) {
                 pendingPlaytimeDialogJson = null;
-                PlaytimeScreen playtimeScreen = PlaytimeScreen.parseOrNull(pendingPlaytimeDialog);
-                if (playtimeScreen != null && Minecraft.getInstance().player != null) {
-                    Minecraft.getInstance().gui.setScreen(playtimeScreen);
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.gui.screen() instanceof PlaytimeScreen playtimeScreen) {
+                    playtimeScreen.update(pendingPlaytimeDialog);
+                } else {
+                    PlaytimeScreen playtimeScreen = PlaytimeScreen.parseOrNull(pendingPlaytimeDialog);
+                    if (playtimeScreen != null && mc.player != null) {
+                        mc.gui.setScreen(playtimeScreen);
+                    }
                 }
+            }
+            Minecraft playtimeMc = Minecraft.getInstance();
+            if (playtimeMc.gui.screen() instanceof PlaytimeScreen) {
+                if (ServerHandshake.isActive() && playtimeMc.getConnection() != null) {
+                    playtimeRefreshIn--;
+                    if (playtimeRefreshIn <= 0) {
+                        try {
+                            CHANNEL.send(new PlaytimeRequestPayload(), playtimeMc.getConnection().getConnection());
+                        } catch (Exception ignored) {
+                        }
+                        playtimeRefreshIn = 40;
+                    }
+                }
+            } else {
+                playtimeRefreshIn = 0;
             }
             String pendingScreenshot = pendingScreenshotJson;
             if (pendingScreenshot != null) {

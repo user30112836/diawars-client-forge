@@ -633,7 +633,7 @@ public final class DiawarsClientForge {
                             CHANNEL.send(new PlaytimeRequestPayload(), playtimeMc.getConnection().getConnection());
                         } catch (Exception ignored) {
                         }
-                        playtimeRefreshIn = 40;
+                        playtimeRefreshIn = 20;
                     }
                 }
             } else {

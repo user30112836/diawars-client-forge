@@ -1,5 +1,7 @@
 package de.davidsw.diawarsclient;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -36,6 +38,7 @@ public final class DiawarsClientForge {
     public static final String MOD_ID = "diawars_client";
 
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Gson GSON = new Gson();
 
     /**
      * Payload channel for the client_info packet.
@@ -104,6 +107,20 @@ public final class DiawarsClientForge {
                     HandshakePayload.CODEC,
                     (payload, context) -> {
                         // Client never receives handshake probes; only sends them.
+                    }
+            )
+            .add(
+                    MenuFetchPayload.TYPE,
+                    MenuFetchPayload.CODEC,
+                    (payload, context) -> {
+                        // Client never receives menu fetch; only sends it.
+                    }
+            )
+            .add(
+                    MenuActionPayload.TYPE,
+                    MenuActionPayload.CODEC,
+                    (payload, context) -> {
+                        // Client never receives menu action; only sends it.
                     }
             )
             .build();
@@ -323,6 +340,36 @@ public final class DiawarsClientForge {
             )
             .build();
 
+    /**
+     * Clientbound channel for the player menu GUI: open signal and section data.
+     */
+    private static final Channel<CustomPacketPayload> MENU_CHANNEL = ChannelBuilder
+            .named(Identifier.fromNamespaceAndPath(MOD_ID, "menu"))
+            .optional()
+            .networkProtocolVersion(1)
+            .payloadChannel()
+            .protocol(NetworkProtocol.PLAY)
+            .flow(PacketFlow.CLIENTBOUND)
+            .add(
+                    MenuOpenPayload.TYPE,
+                    MenuOpenPayload.CODEC,
+                    (payload, context) -> {
+                        if (ServerHandshake.isActive()) {
+                            pendingMenuOpenJson = payload.json();
+                        }
+                    }
+            )
+            .add(
+                    MenuDataPayload.TYPE,
+                    MenuDataPayload.CODEC,
+                    (payload, context) -> {
+                        if (ServerHandshake.isActive()) {
+                            context.enqueueWork(() -> handleMenuData(payload.json()));
+                        }
+                    }
+            )
+            .build();
+
     public DiawarsClientForge(FMLJavaModLoadingContext context) {
         LOGGER.info("Diawars Client (Forge) initialized.");
         // The handshake decides whether this server has the Diawars plugin —
@@ -371,6 +418,9 @@ public final class DiawarsClientForge {
             }
             return sendWhitelistRequest(json);
         });
+        MenuCache.init(
+                json -> { if (!canSendImages()) return false; return sendMenuFetch(json); },
+                json -> { if (!canSendImages()) return false; return sendMenuAction(json); });
         // Small bottom-right progress overlay while an image upload runs
         // (see ImageUploadOverlay); renders nothing once everything is sent.
         AddGuiOverlayLayersEvent.BUS.addListener(event -> event.getLayeredDraw().add(
@@ -416,6 +466,9 @@ public final class DiawarsClientForge {
      * parsed and opened on the next client tick, see {@link PlaytimeScreen}.
      */
     public static volatile String pendingPlaytimeDialogJson;
+
+    /** JSON of the latest {@code diawars:menu_open} request. */
+    public static volatile String pendingMenuOpenJson;
 
     /** Sends one prepared {@code diawars:image} chunk over the current connection. */
     public static void sendImage(String json) {
@@ -533,6 +586,42 @@ public final class DiawarsClientForge {
         }
     }
 
+    public static boolean sendMenuFetch(String json) {
+        try {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.getConnection() == null) return false;
+            CHANNEL.send(new MenuFetchPayload(json), minecraft.getConnection().getConnection());
+            return true;
+        } catch (Exception | LinkageError e) {
+            LOGGER.warn("Failed to send diawars menu fetch packet.", e);
+            return false;
+        }
+    }
+
+    public static boolean sendMenuAction(String json) {
+        try {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.getConnection() == null) return false;
+            CHANNEL.send(new MenuActionPayload(json), minecraft.getConnection().getConnection());
+            return true;
+        } catch (Exception | LinkageError e) {
+            LOGGER.warn("Failed to send diawars menu action packet.", e);
+            return false;
+        }
+    }
+
+    private static void handleMenuData(String json) {
+        try {
+            JsonObject doc = GSON.fromJson(json, JsonObject.class);
+            if (doc == null) return;
+            String section = doc.has("section") && doc.get("section").isJsonPrimitive() ? doc.get("section").getAsString() : "";
+            String filter = doc.has("filter") && doc.get("filter").isJsonPrimitive() ? doc.get("filter").getAsString() : "";
+            JsonObject data = doc.has("data") && doc.get("data").isJsonObject() ? doc.getAsJsonObject("data") : new JsonObject();
+            if (!section.isEmpty()) MenuCache.put(section, filter, data);
+        } catch (Exception ignored) {
+        }
+    }
+
     /** Whether image chunks can currently be sent (plugin confirmed + connected). */
     public static boolean canSendImages() {
         if (!ServerHandshake.isActive()) {
@@ -567,6 +656,8 @@ public final class DiawarsClientForge {
             ServerHandshake.onDisconnected();
             ImageUploader.clearQueue();
             ImageDownloader.clearSession(Minecraft.getInstance());
+            MenuCache.clear();
+            pendingMenuOpenJson = null;
         }
 
         @SubscribeEvent
@@ -624,6 +715,11 @@ public final class DiawarsClientForge {
                         ReportScreenshot.handle(minecraft, pendingScreenshot);
                     }
                 }
+            }
+            String pendingMenuOpen = pendingMenuOpenJson;
+            if (pendingMenuOpen != null) {
+                pendingMenuOpenJson = null;
+                MenuScreens.open(Minecraft.getInstance(), pendingMenuOpen);
             }
             ImageDownloader.tick(Minecraft.getInstance());
             ImageUploader.tickOffer();

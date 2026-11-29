@@ -300,6 +300,29 @@ public final class DiawarsClientForge {
             )
             .build();
 
+    /**
+     * Clientbound channel for the {@code diawars:playtime_dialog} signal: the
+     * server sends it when the player opens playtime stats, and the mod opens
+     * the playtime screen on the next client tick (see {@link PlaytimeScreen}).
+     */
+    private static final Channel<CustomPacketPayload> PLAYTIME_DIALOG_CHANNEL = ChannelBuilder
+            .named(Identifier.fromNamespaceAndPath(MOD_ID, "playtime_dialog"))
+            .optional()
+            .networkProtocolVersion(1)
+            .payloadChannel()
+            .protocol(NetworkProtocol.PLAY)
+            .flow(PacketFlow.CLIENTBOUND)
+            .add(
+                    PlaytimeDialogPayload.TYPE,
+                    PlaytimeDialogPayload.CODEC,
+                    (payload, context) -> {
+                        if (ServerHandshake.isActive()) {
+                            pendingPlaytimeDialogJson = payload.json();
+                        }
+                    }
+            )
+            .build();
+
     public DiawarsClientForge(FMLJavaModLoadingContext context) {
         LOGGER.info("Diawars Client (Forge) initialized.");
         // The handshake decides whether this server has the Diawars plugin —
@@ -387,6 +410,12 @@ public final class DiawarsClientForge {
      * parsed and opened on the next client tick, see {@link WhitelistScreen}.
      */
     public static volatile String pendingWhitelistDialogJson;
+
+    /**
+     * JSON of the latest {@code diawars:playtime_dialog} dialog request;
+     * parsed and opened on the next client tick, see {@link PlaytimeScreen}.
+     */
+    public static volatile String pendingPlaytimeDialogJson;
 
     /** Sends one prepared {@code diawars:image} chunk over the current connection. */
     public static void sendImage(String json) {
@@ -572,6 +601,14 @@ public final class DiawarsClientForge {
                 WhitelistScreen whitelistScreen = WhitelistScreen.parseOrNull(pendingWhitelistDialog);
                 if (whitelistScreen != null && Minecraft.getInstance().player != null) {
                     Minecraft.getInstance().gui.setScreen(whitelistScreen);
+                }
+            }
+            String pendingPlaytimeDialog = pendingPlaytimeDialogJson;
+            if (pendingPlaytimeDialog != null) {
+                pendingPlaytimeDialogJson = null;
+                PlaytimeScreen playtimeScreen = PlaytimeScreen.parseOrNull(pendingPlaytimeDialog);
+                if (playtimeScreen != null && Minecraft.getInstance().player != null) {
+                    Minecraft.getInstance().gui.setScreen(playtimeScreen);
                 }
             }
             String pendingScreenshot = pendingScreenshotJson;

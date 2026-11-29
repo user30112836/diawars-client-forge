@@ -42,6 +42,9 @@ public class ImageUploadScreen extends Screen {
     private File lastSelectedFile;
     private boolean nameTouched;
     private boolean applyingAutofill;
+    private Screen parent;
+
+    public void setParent(Screen parent) { this.parent = parent; }
     private boolean wasSending;
 
     public ImageUploadScreen() {
@@ -185,6 +188,11 @@ public class ImageUploadScreen extends Screen {
             this.wasSending = false;
             this.setStatus("Fehler: " + offerError, ChatFormatting.RED);
         }
+    }
+
+    @Override
+    public void onClose() {
+        if (this.parent != null && this.minecraft != null) { this.minecraft.gui.setScreen(this.parent); } else { super.onClose(); }
     }
 
     @Override

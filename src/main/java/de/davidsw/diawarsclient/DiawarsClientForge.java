@@ -667,7 +667,9 @@ public final class DiawarsClientForge {
                 pendingOpenUploadScreen = false;
                 Minecraft minecraft = Minecraft.getInstance();
                 if (minecraft.player != null) {
-                    minecraft.gui.setScreen(new ImageUploadScreen());
+                    ImageUploadScreen uploadScreen = new ImageUploadScreen();
+                    if (minecraft.gui.screen() instanceof MenuBaseScreen menu) uploadScreen.setParent(menu);
+                    minecraft.gui.setScreen(uploadScreen);
                 }
             }
             String pendingTextInput = pendingTextInputJson;
@@ -675,6 +677,7 @@ public final class DiawarsClientForge {
                 pendingTextInputJson = null;
                 TextInputScreen textInputScreen = TextInputScreen.parseOrNull(pendingTextInput);
                 if (textInputScreen != null && Minecraft.getInstance().player != null) {
+                    if (Minecraft.getInstance().gui.screen() instanceof MenuBaseScreen menu) textInputScreen.setParent(menu);
                     Minecraft.getInstance().gui.setScreen(textInputScreen);
                 }
             }
@@ -683,6 +686,7 @@ public final class DiawarsClientForge {
                 pendingReportDialogJson = null;
                 ReportDialogScreen reportDialogScreen = ReportDialogScreen.parseOrNull(pendingReportDialog);
                 if (reportDialogScreen != null && Minecraft.getInstance().player != null) {
+                    if (Minecraft.getInstance().gui.screen() instanceof MenuBaseScreen menu) reportDialogScreen.setParent(menu);
                     Minecraft.getInstance().gui.setScreen(reportDialogScreen);
                 }
             }
@@ -691,6 +695,7 @@ public final class DiawarsClientForge {
                 pendingWhitelistDialogJson = null;
                 WhitelistScreen whitelistScreen = WhitelistScreen.parseOrNull(pendingWhitelistDialog);
                 if (whitelistScreen != null && Minecraft.getInstance().player != null) {
+                    if (Minecraft.getInstance().gui.screen() instanceof MenuBaseScreen menu) whitelistScreen.setParent(menu);
                     Minecraft.getInstance().gui.setScreen(whitelistScreen);
                 }
             }
@@ -699,6 +704,7 @@ public final class DiawarsClientForge {
                 pendingPlaytimeDialogJson = null;
                 PlaytimeScreen playtimeScreen = PlaytimeScreen.parseOrNull(pendingPlaytimeDialog);
                 if (playtimeScreen != null && Minecraft.getInstance().player != null) {
+                    if (Minecraft.getInstance().gui.screen() instanceof MenuBaseScreen menu) playtimeScreen.setParent(menu);
                     Minecraft.getInstance().gui.setScreen(playtimeScreen);
                 }
             }

@@ -137,6 +137,13 @@ public final class DiawarsClientForge {
                         // Client never receives preview requests; only sends them.
                     }
             )
+            .add(
+                    MenuPageSizePayload.TYPE,
+                    MenuPageSizePayload.CODEC,
+                    (payload, context) -> {
+                        // Client never receives page size reports; only sends them.
+                    }
+            )
             .build();
 
     /**
@@ -444,7 +451,8 @@ public final class DiawarsClientForge {
         });
         MenuCache.init(
                 json -> { if (!canSendImages()) return false; return sendMenuFetch(json); },
-                json -> { if (!canSendImages()) return false; return sendMenuAction(json); });
+                json -> { if (!canSendImages()) return false; return sendMenuAction(json); },
+                json -> { if (!canSendImages()) return false; return sendMenuPageSize(json); });
         MenuPreviewCache.init(json -> {
             if (!canSendImages()) return false;
             return sendMenuPreview(json);
@@ -647,6 +655,18 @@ public final class DiawarsClientForge {
             return true;
         } catch (Exception | LinkageError e) {
             LOGGER.warn("Failed to send diawars menu preview request.", e);
+            return false;
+        }
+    }
+
+    public static boolean sendMenuPageSize(String json) {
+        try {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.getConnection() == null) return false;
+            CHANNEL.send(new MenuPageSizePayload(json), minecraft.getConnection().getConnection());
+            return true;
+        } catch (Exception | LinkageError e) {
+            LOGGER.warn("Failed to send diawars menu page size.", e);
             return false;
         }
     }

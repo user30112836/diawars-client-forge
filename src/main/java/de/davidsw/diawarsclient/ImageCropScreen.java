@@ -167,7 +167,7 @@ public class ImageCropScreen extends Screen {
         this.closeUploadButton.visible = false;
         this.addRenderableWidget(this.closeUploadButton);
         if (this.menuParent != null) {
-            this.backToMenuButton = Button.builder(Component.literal("Zurück zur Bild-Menü"), button -> this.openParentMenu())
+            this.backToMenuButton = Button.builder(Component.literal("Zurück zur Bildliste"), button -> this.openParentMenu())
                     .bounds(finalX + finalW + 8, buttonY, finalW, 20).build();
             this.backToMenuButton.visible = false;
             this.addRenderableWidget(this.backToMenuButton);

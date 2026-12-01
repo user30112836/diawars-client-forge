@@ -103,6 +103,13 @@ public final class DiawarsClientForge {
                     }
             )
             .add(
+                    PlaytimeRequestPayload.TYPE,
+                    PlaytimeRequestPayload.CODEC,
+                    (payload, context) -> {
+                        // Client never receives playtime requests; only sends them.
+                    }
+            )
+            .add(
                     HandshakePayload.TYPE,
                     HandshakePayload.CODEC,
                     (payload, context) -> {
@@ -466,6 +473,7 @@ public final class DiawarsClientForge {
      * parsed and opened on the next client tick, see {@link PlaytimeScreen}.
      */
     public static volatile String pendingPlaytimeDialogJson;
+    private static int playtimeRefreshIn;
 
     /** JSON of the latest {@code diawars:menu_open} request. */
     public static volatile String pendingMenuOpenJson;
@@ -702,11 +710,31 @@ public final class DiawarsClientForge {
             String pendingPlaytimeDialog = pendingPlaytimeDialogJson;
             if (pendingPlaytimeDialog != null) {
                 pendingPlaytimeDialogJson = null;
-                PlaytimeScreen playtimeScreen = PlaytimeScreen.parseOrNull(pendingPlaytimeDialog);
-                if (playtimeScreen != null && Minecraft.getInstance().player != null) {
-                    if (Minecraft.getInstance().gui.screen() instanceof MenuBaseScreen menu) playtimeScreen.setParent(menu);
-                    Minecraft.getInstance().gui.setScreen(playtimeScreen);
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.gui.screen() instanceof PlaytimeScreen playtimeScreen) {
+                    playtimeScreen.update(pendingPlaytimeDialog);
+                } else {
+                    PlaytimeScreen playtimeScreen = PlaytimeScreen.parseOrNull(pendingPlaytimeDialog);
+                    if (playtimeScreen != null && mc.player != null) {
+                        if (mc.gui.screen() instanceof MenuBaseScreen menu) playtimeScreen.setParent(menu);
+                        mc.gui.setScreen(playtimeScreen);
+                    }
                 }
+            }
+            Minecraft playtimeMc = Minecraft.getInstance();
+            if (playtimeMc.gui.screen() instanceof PlaytimeScreen) {
+                if (ServerHandshake.isActive() && playtimeMc.getConnection() != null) {
+                    playtimeRefreshIn--;
+                    if (playtimeRefreshIn <= 0) {
+                        try {
+                            CHANNEL.send(new PlaytimeRequestPayload(), playtimeMc.getConnection().getConnection());
+                        } catch (Exception ignored) {
+                        }
+                        playtimeRefreshIn = 20;
+                    }
+                }
+            } else {
+                playtimeRefreshIn = 0;
             }
             String pendingScreenshot = pendingScreenshotJson;
             if (pendingScreenshot != null) {

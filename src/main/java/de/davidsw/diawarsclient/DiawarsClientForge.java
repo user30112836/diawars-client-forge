@@ -130,6 +130,13 @@ public final class DiawarsClientForge {
                         // Client never receives menu action; only sends it.
                     }
             )
+            .add(
+                    MenuPreviewRequestPayload.TYPE,
+                    MenuPreviewRequestPayload.CODEC,
+                    (payload, context) -> {
+                        // Client never receives preview requests; only sends them.
+                    }
+            )
             .build();
 
     /**
@@ -375,6 +382,16 @@ public final class DiawarsClientForge {
                         }
                     }
             )
+            .add(
+                    MenuPreviewDataPayload.TYPE,
+                    MenuPreviewDataPayload.CODEC,
+                    (payload, context) -> {
+                        if (ServerHandshake.isActive()) {
+                            context.enqueueWork(() -> MenuPreviewCache.handleData(
+                                    Minecraft.getInstance(), payload.json()));
+                        }
+                    }
+            )
             .build();
 
     public DiawarsClientForge(FMLJavaModLoadingContext context) {
@@ -428,6 +445,10 @@ public final class DiawarsClientForge {
         MenuCache.init(
                 json -> { if (!canSendImages()) return false; return sendMenuFetch(json); },
                 json -> { if (!canSendImages()) return false; return sendMenuAction(json); });
+        MenuPreviewCache.init(json -> {
+            if (!canSendImages()) return false;
+            return sendMenuPreview(json);
+        });
         // Small bottom-right progress overlay while an image upload runs
         // (see ImageUploadOverlay); renders nothing once everything is sent.
         AddGuiOverlayLayersEvent.BUS.addListener(event -> event.getLayeredDraw().add(
@@ -618,6 +639,18 @@ public final class DiawarsClientForge {
         }
     }
 
+    public static boolean sendMenuPreview(String json) {
+        try {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.getConnection() == null) return false;
+            CHANNEL.send(new MenuPreviewRequestPayload(json), minecraft.getConnection().getConnection());
+            return true;
+        } catch (Exception | LinkageError e) {
+            LOGGER.warn("Failed to send diawars menu preview request.", e);
+            return false;
+        }
+    }
+
     private static void handleMenuData(String json) {
         try {
             JsonObject doc = GSON.fromJson(json, JsonObject.class);
@@ -665,6 +698,7 @@ public final class DiawarsClientForge {
             ImageUploader.clearQueue();
             ImageDownloader.clearSession(Minecraft.getInstance());
             MenuCache.clear();
+            MenuPreviewCache.clear(Minecraft.getInstance());
             pendingMenuOpenJson = null;
         }
 

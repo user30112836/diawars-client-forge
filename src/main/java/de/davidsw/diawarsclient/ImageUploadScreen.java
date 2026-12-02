@@ -131,8 +131,8 @@ public class ImageUploadScreen extends Screen {
                 .bounds(4, 4, 20, 20).build();
         this.addRenderableWidget(this.refreshButton);
 
-        boolean hasBack = this.parent != null;
-        int buttonCount = hasBack ? 3 : 2;
+        boolean hasBack = true;
+        int buttonCount = 3;
         int[] widths = new int[buttonCount];
         java.util.Arrays.fill(widths, 110);
         int[] buttons = UiFit.fit(widths, 8, this.width - 20, 30, 4);
@@ -148,7 +148,7 @@ public class ImageUploadScreen extends Screen {
         cursor += buttons[0] + buttons[buttonCount];
         if (hasBack) {
             this.backButton = Button.builder(Component.literal("Zurück"),
-                    button -> this.openParent())
+                    button -> this.openImageList())
                     .bounds(cursor, buttonY, buttons[1], 20).build();
             this.addRenderableWidget(this.backButton);
             cursor += buttons[1] + buttons[buttonCount];
@@ -221,8 +221,10 @@ public class ImageUploadScreen extends Screen {
         if (this.minecraft != null) { this.minecraft.gui.setScreen(null); } else { super.onClose(); }
     }
 
-    private void openParent() {
-        if (this.parent != null && this.minecraft != null) { this.minecraft.gui.setScreen(this.parent); } else { closeDialog(); }
+    private void openImageList() {
+        if (this.minecraft == null) return;
+        if (this.parent instanceof MenuImageScreen) { this.minecraft.gui.setScreen(this.parent); }
+        else { this.minecraft.gui.setScreen(new MenuImageScreen(this.parent)); }
     }
 
     @Override

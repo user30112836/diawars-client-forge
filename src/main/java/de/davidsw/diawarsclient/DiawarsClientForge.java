@@ -719,6 +719,7 @@ public final class DiawarsClientForge {
             ImageDownloader.clearSession(Minecraft.getInstance());
             MenuCache.clear();
             MenuPreviewCache.clear(Minecraft.getInstance());
+            MenuViewerIcons.clear();
             pendingMenuOpenJson = null;
         }
 
